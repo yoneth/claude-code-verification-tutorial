@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Membuat Claude Code Memverifikasi Hasil Kerjanya Sendiri</title>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a23;
+    --border: #2a2a3a;
+    --text: #e4e4ec;
+    --text-dim: #8888a0;
+    --accent: #7c6ff7;
+    --accent-dim: #5a4fd8;
+    --code-bg: #14141e;
+    --radius: 12px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
+
+  /* Header */
+  header {
+    padding: 64px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  header .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  header .meta {
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+    letter-spacing: 0.3px;
+  }
+  header .meta span { color: var(--accent); }
+  header h1 {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 20px;
+    background: linear-gradient(135deg, #fff 0%, #a89aff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p {
+    font-size: 18px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  /* TOC */
+  .toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 48px;
+  }
+  .toc h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+  .toc ol {
+    list-style: none;
+    counter-reset: toc-counter;
+  }
+  .toc ol li {
+    counter-increment: toc-counter;
+    margin-bottom: 8px;
+  }
+  .toc ol li:before {
+    content: counter(toc-counter) ".";
+    color: var(--accent);
+    font-weight: 600;
+    margin-right: 8px;
+  }
+  .toc ol li a {
+    color: var(--text);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s;
+  }
+  .toc ol li a:hover { border-color: var(--accent); }
+
+  /* Content sections */
+  section { margin-bottom: 56px; }
+  section h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--accent);
+    display: inline-block;
+  }
+  section h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: #c8c4f0;
+  }
+  section p { margin-bottom: 16px; color: #d0d0e0; }
+  section p.insight {
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    padding: 16px 20px;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    font-style: italic;
+    color: #c0b8f0;
+    margin-bottom: 24px;
+  }
+
+  /* Images */
+  .slide {
+    margin: 28px 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .slide img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .slide .caption {
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+  }
+  .slide .caption strong { color: var(--accent); }
+
+  /* Code */
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    font-size: 14px;
+    font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+    line-height: 1.5;
+    margin-bottom: 20px;
+    color: #d4d4e8;
+  }
+  code {
+    font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+    font-size: 14px;
+    background: var(--surface);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  pre code { background: none; padding: 0; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin-bottom: 24px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th, td {
+    text-align: left;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    background: var(--surface);
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  tr:hover td { background: rgba(124, 111, 247, 0.04); }
+
+  /* Lists */
+  ul, ol { margin-bottom: 20px; padding-left: 24px; }
+  li { margin-bottom: 8px; color: #d0d0e0; }
+  ul li::marker { color: var(--accent); }
+
+  /* Action box */
+  .action-box {
+    background: linear-gradient(135deg, var(--surface), #1a1a2e);
+    border: 1px solid var(--accent-dim);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    margin-bottom: 24px;
+  }
+  .action-box h3 {
+    margin-bottom: 16px;
+    color: #fff;
+  }
+  .action-box ul { margin-bottom: 0; }
+
+  .action-box input[type="checkbox"] {
+    accent-color: var(--accent);
+    margin-right: 10px;
+  }
+  .action-box li label { cursor: pointer; }
+
+  /* Comparison */
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 640px) { .compare { grid-template-columns: 1fr; } }
+  .compare .col {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .compare .col h4 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+  .compare .col ul { margin-bottom: 0; }
+  .compare .col ul li { font-size: 14px; }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 32px 0;
+    margin-top: 48px;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  .checklist li {
+    list-style: none;
+    margin-left: -24px;
+  }
+  .checklist li::before {
+    content: "☐ ";
+    color: var(--accent);
+    font-weight: bold;
+  }
+
+  @media (max-width: 640px) {
+    header h1 { font-size: 26px; }
+    header { padding: 32px 0 24px; }
+    section h2 { font-size: 20px; }
+    .toc { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="meta container">Tutorial &middot; <span>Claude Code</span> &middot; 5 Juni 2026</div>
+  <div class="container">
+    <h1>Membuat Claude Code Memverifikasi Hasil Kerjanya Sendiri</h1>
+    <p>Encode manual check kamu sebagai skill agar AI bekerja mandiri &mdash; tanpa kamu harus babysitting tiap langkah.</p>
+  </div>
+</header>
+
+<main class="container">
+
+<nav class="toc">
+  <h2>Daftar Isi</h2>
+  <ol>
+    <li><a href="#masalah">Masalah: Turn-Based Loop yang Bikin Boros Token</a></li>
+    <li><a href="#solusi">Solusi: Verification Loop Otomatis</a></li>
+    <li><a href="#petakan">Langkah 1: Petakan Manual Check Kamu</a></li>
+    <li><a href="#tools">Langkah 2: Kenali Tools yang Bisa Claude Drive</a></li>
+    <li><a href="#encode">Langkah 3: Encode Sebagai Skill</a></li>
+    <li><a href="#demo">Demo: Like Button yang Ngeces Layout Shift</a></li>
+    <li><a href="#review">Layer Kedua: Code Review oleh Agent Lain</a></li>
+    <li><a href="#orkestrasi">Orkestrasi: Satu Skill untuk Semua</a></li>
+    <li><a href="#kesimpulan">Kesimpulan</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<section id="masalah">
+  <h2>1. Masalah: Turn-Based Loop</h2>
+
+  <p>Kebanyakan sesi AI coding berjalan seperti ini:</p>
+
+  <ol>
+    <li>Kamu minta perubahan</li>
+    <li>Agent baca konteks, action, dan ngasih response</li>
+    <li>Kamu cek hasilnya, minta perubahan lagi</li>
+    <li>Ulang terus</li>
+  </ol>
+
+  <p>Ini seperti <strong>turn-based game</strong> &mdash; setiap turn nunggu kamu. Kadang harus bolak-balik berkali-kali sampai hasilnya sesuai.</p>
+
+  <p class="insight">&ldquo;Like humans, agents produce better work when they receive feedback. But the feedback doesn&rsquo;t always have to come from you.&rdquo;</p>
+
+  <p>Masalah utamanya: <strong>manual verification steps</strong> kamu biasanya <strong>tidak ada di codebase</strong>. Claude nggak bisa tahu langkah-langkah yang kamu lakukan buat ngecek fitur &mdash; ngecek console, klik tombol, verify response endpoint.</p>
+
+  <div class="slide">
+    <img src="images/slide-01-loop.jpg" alt="AI coding session loop diagram" loading="lazy">
+    <div class="caption"><strong>Gambar 1:</strong> Sesi AI coding berjalan sebagai turn-based loop &mdash; setiap langkah nunggu feedback dari kamu.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="solusi">
+  <h2>2. Solusi: Verification Loop</h2>
+
+  <p>Sebagian feedback sebenarnya bisa datang dari tools yang <strong>deterministik</strong>: type checker, test suite, runtime errors. Itu sudah jalan &mdash; kode lolos atau nggak.</p>
+
+  <p>Tapi yang <strong>nggak bisa di-infer</strong> oleh Claude adalah <strong>langkah manual</strong> yang kamu lakukan &mdash; ngecek tampilan, buka browser, verify flow.</p>
+
+  <p>Solusinya: <strong>encode verification steps sebagai skill.</strong> Semakin banyak yang kamu encode, semakin dekat first response Claude dengan yang kamu mau.</p>
+
+  <p class="insight">&ldquo;The closer the first response will land to what you had in mind. You will spend less time babysitting, fewer tokens on back and forth, and free yourself up to work on something else while code iterates.&rdquo;</p>
+
+  <div class="slide">
+    <img src="images/slide-02-checks.jpg" alt="Deterministic checks diagram" loading="lazy">
+    <div class="caption"><strong>Gambar 2:</strong> Type checker, test suite, dan runtime errors adalah sinyal deterministik yang sudah bisa Claude baca sendiri.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="petakan">
+  <h2>3. Langkah 1: Petakan Manual Check</h2>
+
+  <p>Tulis <strong>best practices version</strong> dari apa yang selama ini kamu lakukan manual:</p>
+
+  <h3>Web / Frontend</h3>
+  <ul>
+    <li>Run dev server</li>
+    <li>Open browser ke halaman yang relevan</li>
+    <li>Klik-klik sebagai user</li>
+    <li>Check console buat error</li>
+    <li>Ambil screenshot</li>
+    <li>Cek Web Vitals (CLS, LCP, FID)</li>
+  </ul>
+
+  <h3>Backend / API</h3>
+  <ul>
+    <li>Hit endpoint</li>
+    <li>Check status code</li>
+    <li>Validasi response body</li>
+    <li>Check database state (kalau perlu)</li>
+  </ul>
+
+  <h3>Mobile / Desktop</h3>
+  <ul>
+    <li>Buka simulator (iOS/Android)</li>
+    <li>Navigate sesuai flow</li>
+    <li>Screenshot tiap state</li>
+    <li>Check output log</li>
+  </ul>
+
+  <p class="insight">&ldquo;Whatever your manual check looks like, there&rsquo;s usually a way to hand it off to Claude.&rdquo;</p>
+
+  <div class="slide">
+    <img src="images/slide-03-encode.jpg" alt="Mapping manual verification steps" loading="lazy">
+    <div class="caption"><strong>Gambar 3:</strong> Petakan langkah verifikasi manual kamu &mdash; setiap domain punya versinya sendiri, tapi polanya mirip.</div>
+  </div>
+
+  <div class="slide">
+    <img src="images/slide-04-practices.jpg" alt="Best practices workflow" loading="lazy">
+    <div class="caption"><strong>Gambar 4:</strong> Tulis best practices dari apa yang sudah kamu lakukan sebagai titik awal.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="tools">
+  <h2>4. Langkah 2: Tools untuk Claude</h2>
+
+  <p>Ini yang bikin semuanya mungkin &mdash; Claude bisa mengoperasikan tools ini sendiri:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Domain</th>
+          <th>Tool</th>
+          <th>Kemampuan</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Frontend</td>
+          <td><strong>Chrome Extension</strong></td>
+          <td>Navigasi, klik, screenshot, baca console</td>
+        </tr>
+        <tr>
+          <td>Frontend</td>
+          <td><strong>Desktop Preview</strong></td>
+          <td>Preview lokal langsung</td>
+        </tr>
+        <tr>
+          <td>Frontend</td>
+          <td><strong>Chrome DevTools MCP</strong></td>
+          <td>Console logs, performance trace, Web Vitals</td>
+        </tr>
+        <tr>
+          <td>Backend</td>
+          <td><strong>HTTP (via Bash)</strong></td>
+          <td>Hit endpoint, baca response, cek status</td>
+        </tr>
+        <tr>
+          <td>Mobile</td>
+          <td><strong>iOS Simulator MCP</strong></td>
+          <td>Buka app, navigasi, screenshot</td>
+        </tr>
+        <tr>
+          <td>Mobile</td>
+          <td><strong>Android Simulator MCP</strong></td>
+          <td>Navigasi, inspect, screenshot</td>
+        </tr>
+        <tr>
+          <td>Desktop</td>
+          <td><strong>Computer Use</strong></td>
+          <td>Operasikan GUI secara umum</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="slide">
+    <img src="images/slide-05-tools.jpg" alt="Claude tools and MCP capabilities" loading="lazy">
+    <div class="caption"><strong>Gambar 5:</strong> Claude bisa drive browser, DevTools, simulator, dan MCP server untuk verifikasi otomatis.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="encode">
+  <h2>5. Langkah 3: Encode Sebagai Skill</h2>
+
+  <p>Setelah workflow kamu petakan, waktunya diencode sebagai <strong>Claude Code Skill</strong>.</p>
+
+  <h3>Cara membuat skill:</h3>
+  <ol>
+    <li>Panggil <strong>skill creator</strong> di Claude Code</li>
+    <li>Minta Claude interview kamu tentang workflow yang biasa dilakukan</li>
+    <li>Kalau buntu, minta Claude bantu &mdash; &ldquo;help with domain best practices&rdquo; dan minta ditunjukin contoh <em>end-to-end verification skill</em></li>
+  </ol>
+
+  <p>Contoh output skill untuk verifikasi frontend:</p>
+
+  <pre><code>Skill: verify-ui-change
+- Buka dev server (npm run dev)
+- Navigate ke halaman yang berubah
+- Screenshot before
+- Klik tombol/elemen sesuai perubahan
+- Screenshot after
+- Baca console errors via DevTools MCP
+- Capture performance trace (Web Vitals)
+- Report: apa yang berfungsi, apa yang bermasalah</code></pre>
+
+  <div class="slide">
+    <img src="images/slide-06-skill.jpg" alt="Skill creator interface" loading="lazy">
+    <div class="caption"><strong>Gambar 6:</strong> Gunakan skill creator untuk interview workflow kamu &mdash; Claude akan bantu menyusun verification skill.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="demo">
+  <h2>6. Demo: Like Button + Layout Shift</h2>
+
+  <p>Dalam video demo, halaman yang sedang dikerjakan <strong>memang sudah ada masalah layout shift</strong> yang belum diperbaiki.</p>
+
+  <p>Claude diminta: <strong>&ldquo;Add a like button.&rdquo;</strong> &mdash; tugas yang sama sekali tidak terkait dengan layout shift.</p>
+
+  <div class="slide">
+    <img src="images/slide-07-demo-start.jpg" alt="Claude adds a like button" loading="lazy">
+    <div class="caption"><strong>Gambar 7:</strong> Claude menambahkan like button &mdash; tugas yang tampaknya sederhana.</div>
+  </div>
+
+  <p>Yang terjadi kemudian:</p>
+
+  <ol>
+    <li>Claude menambah like button</li>
+    <li>Karena perubahan UI, <strong>skill verifikasi otomatis jalan</strong></li>
+    <li>Dev server start, preview terbuka</li>
+    <li>Klik like button &mdash; confirm berfungsi ✅</li>
+    <li>Ambil screenshot</li>
+    <li>Skill nyuruh capture <strong>performance trace via Chrome DevTools MCP</strong></li>
+    <li>Claude report balik... <strong>layout shift ketahuan!</strong></li>
+  </ol>
+
+  <p class="insight">&ldquo;The like button works but there&rsquo;s layout shift on this page.&rdquo;</p>
+
+  <div class="slide">
+    <img src="images/slide-08-layoutshift.jpg" alt="Layout shift detected by Claude" loading="lazy">
+    <div class="caption"><strong>Gambar 8:</strong> Layout shift terdeteksi &mdash; padahal bukan bagian dari task. Skill-lah yang menangkap karena Core Web Vitals ada di workflow.</div>
+  </div>
+
+  <p>Layout shift ketahuan <strong>bukan karena diminta</strong>, tapi karena <em>checking Core Web Vitals adalah bagian dari workflow yang sudah di-encode.</em></p>
+
+  <p>Ini contoh kecil &mdash; semakin banyak workflow di-encode, semakin luas coverage verifikasi otomatis.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="review">
+  <h2>7. Layer Kedua: Code Review</h2>
+
+  <p>Sebelum ship ke production, perlu <strong>second pair of eyes</strong> &mdash; atau <em>another agent</em>.</p>
+
+  <p>Seorang <strong>second agent</strong> beda dari agent yang nulis kode:</p>
+
+  <ul>
+    <li>Nggak punya <strong>bias</strong> yang sama</li>
+    <li>Punya konteks sendiri</li>
+    <li>Nggak terpengaruh percakapan sebelumnya</li>
+    <li>Review jadi lebih <strong>honest</strong></li>
+  </ul>
+
+  <p class="insight">&ldquo;This isolation can make the reviews more honest and catch things that the first agent might have missed.&rdquo;</p>
+
+  <div class="slide">
+    <img src="images/slide-09-second-agent.jpg" alt="Second agent for code review" loading="lazy">
+    <div class="caption"><strong>Gambar 9:</strong> Agent kedua tidak punya bias yang sama &mdash; review lebih honest dan objektif.</div>
+  </div>
+
+  <h3>Opsi Code Review</h3>
+
+  <div class="compare">
+    <div class="col">
+      <h4>Code Review Plugin</h4>
+      <ul>
+        <li>Spin up beberapa sub-agent paralel</li>
+        <li>Masing-masing lihat dari angle berbeda</li>
+        <li>Scoring findings buat confidence</li>
+        <li>Post hasil langsung ke PR</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h4>Managed Review</h4>
+      <ul>
+        <li>Built-in Claude Code</li>
+        <li>Auto-run tiap PR via GitHub</li>
+        <li>Team &amp; Enterprise plans</li>
+        <li>Zero config setelah setup</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="slide">
+    <img src="images/slide-10-review.jpg" alt="Code review options" loading="lazy">
+    <div class="caption"><strong>Gambar 10:</strong> Dua opsi code review &mdash; plugin dengan multi-agent paralel, atau managed review otomatis tiap PR.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="orkestrasi">
+  <h2>8. Orkestrasi: Satu Skill untuk Semua</h2>
+
+  <p>Sekarang kamu punya <strong>dua layer</strong>:</p>
+
+  <ul>
+    <li><strong>Layer 1:</strong> Verification &mdash; jalan saat Claude ngerjain fitur</li>
+    <li><strong>Layer 2:</strong> Review &mdash; jalan sebelum merge, dari agent yang <em>tidak</em> nulis kode</li>
+  </ul>
+
+  <p>Tapi alurnya masih terpisah:</p>
+
+  <pre><code>Kamu bikin perubahan → cleanup → verify → commit → buka PR → review → pantau CI</code></pre>
+
+  <p>Bisa di-roll jadi <strong>satu workflow</strong> dengan bikin <strong>skill yang manggil skill lain.</strong></p>
+
+  <h3>Contoh: Shipping Skill Tim Claude Code</h3>
+
+  <p>Tim Claude Code punya satu skill yang mereka jalankan tiap mau shipping fitur:</p>
+
+  <ol>
+    <li><strong>Build clean-up skill</strong> &mdash; bersihin disk, hapus file sampah</li>
+    <li><strong>Custom verify skills</strong> &mdash; confirm perubahan works end-to-end</li>
+    <li><strong>Design check</strong> &mdash; jalan otomatis kalau diff nyentuh UI</li>
+    <li><strong>Buka PR</strong> &mdash; dan subscribe</li>
+    <li><strong>Pantau CI</strong> &mdash; fix failure yang muncul otomatis</li>
+  </ol>
+
+  <div class="slide">
+    <img src="images/slide-11-orchestrate.jpg" alt="Orchestration workflow" loading="lazy">
+    <div class="caption"><strong>Gambar 11:</strong> Satu skill orkestrasi yang memanggil skill lain &mdash; dari verify sampai deploy.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="kesimpulan">
+  <h2>9. Kesimpulan</h2>
+
+  <div class="compare">
+    <div class="col">
+      <h4>Sebelum</h4>
+      <ul>
+        <li>Kamu verify manual tiap perubahan</li>
+        <li>Bolak-balik feedback 3&ndash;5x</li>
+        <li>Buka browser, klik manual, cek console</li>
+        <li>Code review terpisah, sering skipped</li>
+        <li>Workflow tercecer di kepala</li>
+      </ul>
+    </div>
+    <div class="col">
+      <h4>Sesudah</h4>
+      <ul>
+        <li>Claude verify sendiri pakai skill</li>
+        <li>First response lebih akurat</li>
+        <li>Semua otomatis via tools/MCP</li>
+        <li>Sub-agent review tiap PR</li>
+        <li>Workflow ter-encode sebagai skill</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="slide">
+    <img src="images/slide-12-summary.jpg" alt="Summary and closing" loading="lazy">
+    <div class="caption"><strong>Gambar 12:</strong> Hand off sebanyak mungkin &mdash; biarkan Claude verifikasi hasil kerjanya sendiri secara end-to-end.</div>
+  </div>
+
+  <p class="insight">&ldquo;Your workflows might look different. The point is to hand off as much as possible so Claude can verify its own work end to end.&rdquo;</p>
+
+  <div class="action-box">
+    <h3>Action Items</h3>
+    <p style="margin-bottom: 16px;">Mulai sekarang:</p>
+    <ul class="checklist">
+      <li><label>Catat 3&ndash;5 langkah manual yang selalu kamu lakukan saat ngecek fitur</label></li>
+      <li><label>Identifikasi tools yang bisa Claude drive buat langkah tersebut</label></li>
+      <li><label>Pakai skill creator Claude Code untuk encode workflow pertama</label></li>
+      <li><label>Setup code review plugin atau managed review untuk layer kedua</label></li>
+      <li><label>Gabungin semua jadi satu skill orkestrasi</label></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="container">
+    <p>Berdasarkan video <a href="https://x.com/ClaudeDevs/status/2061900434722496604" target="_blank">@ClaudeDevs</a> &mdash; diproses dengan yt-dlp + Whisper + Pi</p>
+  </div>
+</footer>
+
+</body>
+</html>
